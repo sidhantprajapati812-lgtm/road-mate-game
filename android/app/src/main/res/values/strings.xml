@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Road Mate</string>
+    <string name="title_activity_main">Road Mate</string>
+    <string name="package_name">com.roadmate.game</string>
+    <string name="custom_url_scheme">com.roadmate.game</string>
+</resources>
