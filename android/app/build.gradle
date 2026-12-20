@@ -9,10 +9,11 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
     namespace = "com.roadmate.game"
-    compileSdk = rootProject.ext.compileSdkVersion
-    defaultConfig {
-        applicationId "com.roadmate.game"
-        minSdkVersion rootProject.ext.minSdkVersion
+    compileSdk = rootProject.ext.compileSdkVersion          
+        defaultConfig {
+    applicationId "com.roadmate.game"
+    minSdkVersion rootProject.ext.minSdkVersion
+    targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
