@@ -516,7 +516,7 @@ export function App() {
                   ))}
                 </div>
                 {!isThiefOnline && (
-                  <div className="mt-2 flex justify-center">
+                  <div className="mt-2 flex justify-center pointer-events-auto">
                     <BoosterGauge
                       state={snap.boostState}
                       timer={snap.boostTimer}
