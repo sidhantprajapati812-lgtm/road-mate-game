@@ -197,6 +197,7 @@ export class ChaseGameEngine {
   private readonly skateboardDuration = 120;
   private coins = 0;
   private keysCount = 0;
+  private reviveCount = 0;
   private rentalTimeRemaining = 0;
   private rentalSaveTimer = 0;
   private skateboardCooldown = 0;
@@ -836,6 +837,7 @@ export class ChaseGameEngine {
     this.endReason = null;
     this.elapsedTime = 0;
     this.score = 0;
+    this.reviveCount = 0;
     this.hitStopTimer = 0;
 
     // Player reset
@@ -1015,6 +1017,46 @@ export class ChaseGameEngine {
     this.playStyle = 'offline';
     this.role = 'runner';
     this.resetWorld(1, 'title');
+  }
+
+  public reviveWithKey(): void {
+    const cost = ((this.reviveCount + 1) * (this.reviveCount + 2)) / 2;
+
+    if (
+      this.playStyle !== 'offline' ||
+      this.mode !== 'gameover' ||
+      this.keysCount < cost
+    ) return;
+
+    this.keysCount -= cost;
+    this.reviveCount++;
+    this.saveKeys();
+
+    this.mode = 'playing';
+    this.winner = null;
+    this.endReason = null;
+
+    this.armor = GAME_CONFIG.maxArmor;
+    this.stumbleTimer = 0;
+    this.invulnTimer = 3;
+    this.camShake = 0;
+    this.hitStopTimer = 0;
+
+    this.shieldRequested = false;
+    this.shieldActive = false;
+    this.shieldEnergy = 100;
+    this.shieldBroken = false;
+    this.shieldRebootTimer = 0;
+    this.shieldDeployAnim = 0;
+    this.shieldFlashTimer = 0;
+    this.audio.setShieldHum(false);
+
+    this.audio.setBoostHum(false);
+    this.thiefRig.laserLine.visible = false;
+    this.thiefRig.muzzleFlash.visible = false;
+
+    this.triggerEvent(`REVIVED! -${cost} KEY(S)`, 'emerald');
+    this.emitSnapshot();
   }
 
   public handlePeerDisconnected(): void {
@@ -2711,6 +2753,7 @@ export class ChaseGameEngine {
       skateboardTimer: Math.max(0, this.skateboardTimer),
       coins: this.coins,
       keys: this.keysCount,
+      reviveCost: ((this.reviveCount + 1) * (this.reviveCount + 2)) / 2,
       rentalTimeRemaining: this.rentalTimeRemaining,
       skateboardCooldown: this.skateboardCooldown,
       skateboardUpgradeLevel: this.skateboardUpgradeLevel,

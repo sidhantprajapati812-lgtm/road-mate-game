@@ -84,6 +84,7 @@ const INITIAL_SNAP: HudSnapshot = {
   bestTime: null,
   coins: 0,
   keys: 0,
+  reviveCost: 1,
   rentalTimeRemaining: 0,
   skateboardCooldown: 0,
   skateboardUpgradeLevel: 0,
@@ -1155,13 +1156,25 @@ export function App() {
                   </button>
                 </div>
               ) : snap.playStyle === 'offline' ? (
-                <button
+                <>
+                  {snap.mode === 'gameover' && (
+                    <button
+                      type="button"
+                      disabled={snap.keys < snap.reviveCost}
+                      onClick={() => engineRef.current?.reviveWithKey()}
+                      className="cursor-pointer w-full rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold py-3.5 tracking-widest text-sm shadow-lg transition"
+                    >
+                      ✦ REVIVE · {snap.reviveCost} KEYS ({snap.keys} AVAILABLE)
+                    </button>
+                  )}
+                  <button
                   type="button"
                   onClick={() => engineRef.current?.startGame(snap.level)}
                   className="cursor-pointer w-full rounded-xl bg-gradient-to-r from-amber-400/90 to-orange-500/90 hover:from-amber-300 hover:to-orange-400 text-slate-950 border border-amber-200/30 font-bold py-3.5 tracking-widest text-sm shadow-lg transition flex items-center justify-center gap-2"
                 >
-                  <RotateCcw className="w-4 h-4" /> CHASE AGAIN
-                </button>
+                    <RotateCcw className="w-4 h-4" /> CHASE AGAIN
+                  </button>
+                </>
               ) : null}
 
               <button
