@@ -87,6 +87,7 @@ export type NetMessage =
       armor: number;
       shieldEnergy: number;
       skateboardAvailable?: boolean;
+      keys?: number;
     }
   | {
       type: 'match_event';

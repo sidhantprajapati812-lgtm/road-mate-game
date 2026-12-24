@@ -51,7 +51,7 @@ interface Obstacle {
 }
 
 interface Pickup {
-  kind: 'shield' | 'skateboard' | 'coin';
+  kind: 'shield' | 'skateboard' | 'coin' | 'key';
   mesh: THREE.Group;
   x: number;
   z: number;
@@ -196,6 +196,7 @@ export class ChaseGameEngine {
   private skateboardTimer = 0;
   private readonly skateboardDuration = 120;
   private coins = 0;
+  private keysCount = 0;
   private rentalTimeRemaining = 0;
   private rentalSaveTimer = 0;
   private skateboardCooldown = 0;
@@ -274,6 +275,7 @@ export class ChaseGameEngine {
       const savedTime = localStorage.getItem('aegis_best_time');
       this.skateboardAvailable = localStorage.getItem('roadmate_skateboard_inventory') === '1';
       this.coins = Math.max(0, Number(localStorage.getItem('roadmate_coins') || '0'));
+    this.keysCount = Math.max(0, Math.floor(Number(localStorage.getItem('roadmate_keys') || '0')));
       this.rentalTimeRemaining = Math.max(0, Number(localStorage.getItem('roadmate_rental_time') || '0'));
       this.skateboardUpgradeLevel = Math.max(0, Number(localStorage.getItem('roadmate_skateboard_upgrade') || '0'));
       if (savedLvl > 0) this.bestLevel = savedLvl;
@@ -765,11 +767,15 @@ export class ChaseGameEngine {
       if (spawnProps && chunkIndex >= 6 && chunkIndex % 6 === 0 && rng() < 0.65) {
         const giftLane = LANES[Math.floor(rng() * LANES.length)];
         const giftZ = -CHUNK_LEN * 0.5;
+        const giftKind: 'skateboard' | 'key' =
+          (this.skateboardAvailable || this.skateboardActive || rng() < 0.5)
+            ? 'key'
+            : 'skateboard';
         const gift = buildSkateboardGiftBox();
         gift.position.set(giftLane + this.getRoadCurve(zStart + giftZ), 1.2, giftZ);
         group.add(gift);
         pickups.push({
-          kind: "skateboard",
+          kind: giftKind,
           mesh: gift,
           x: giftLane,
           z: zStart + giftZ,
@@ -787,6 +793,14 @@ export class ChaseGameEngine {
       localStorage.setItem('roadmate_coins', String(this.coins));
       localStorage.setItem('roadmate_rental_time', String(this.rentalTimeRemaining));
       localStorage.setItem('roadmate_skateboard_upgrade', String(this.skateboardUpgradeLevel));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private saveKeys(): void {
+    try {
+      localStorage.setItem('roadmate_keys', String(this.keysCount));
     } catch {
       // Ignore storage errors
     }
@@ -2207,12 +2221,18 @@ export class ChaseGameEngine {
 
             this.score += 180;
             this.spawnBurst(pk.x, 1.35, pk.z, '#4deeff', 14, 5.2);
-          } else {
+          } else if (pk.kind === 'skateboard') {
             this.skateboardAvailable = true;
             this.saveSkateboardInventory();
             this.triggerEvent('SKATEBOARD STORED — TAP SKATE TO USE!', 'amber');
             this.score += 250;
             this.spawnBurst(pk.x, 1.35, pk.z, '#ffd34e', 18, 5.5);
+          } else if (pk.kind === 'key') {
+            this.keysCount += 1;
+            this.saveKeys();
+            this.triggerEvent('+1 KEY! SAVED TO WALLET', 'emerald');
+            this.score += 250;
+            this.spawnBurst(pk.x, 1.35, pk.z, '#4deeff', 18, 5.5);
           }
 
           this.audio.playPickup();
@@ -2690,6 +2710,7 @@ export class ChaseGameEngine {
       skateboardActive: this.skateboardActive,
       skateboardTimer: Math.max(0, this.skateboardTimer),
       coins: this.coins,
+      keys: this.keysCount,
       rentalTimeRemaining: this.rentalTimeRemaining,
       skateboardCooldown: this.skateboardCooldown,
       skateboardUpgradeLevel: this.skateboardUpgradeLevel,

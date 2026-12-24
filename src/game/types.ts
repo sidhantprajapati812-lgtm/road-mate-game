@@ -112,6 +112,7 @@ export interface HudSnapshot {
 
   // ROAD MATE Economy
   coins: number;
+  keys: number;
   rentalTimeRemaining: number;
   skateboardCooldown: number;
   skateboardUpgradeLevel: number;

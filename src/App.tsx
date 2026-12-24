@@ -83,6 +83,7 @@ const INITIAL_SNAP: HudSnapshot = {
   bestLevel: 1,
   bestTime: null,
   coins: 0,
+  keys: 0,
   rentalTimeRemaining: 0,
   skateboardCooldown: 0,
   skateboardUpgradeLevel: 0,
@@ -440,7 +441,8 @@ export function App() {
                       <KeyRound className="h-7 w-7 text-cyan-300" />
                       <div>
                         <div className="font-bold text-white">KEYS</div>
-                        <div className="text-xs text-slate-400">Key wallet coming soon</div>
+                        <div className="text-2xl font-black text-white">{snap.keys} KEYS</div>
+                        <div className="text-xs text-slate-400">Saved on this device · Use for future revives</div>
                       </div>
                     </div>
                   </div>
