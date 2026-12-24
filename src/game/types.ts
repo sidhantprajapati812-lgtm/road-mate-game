@@ -109,4 +109,10 @@ export interface HudSnapshot {
   thiefMarker: TargetMarker; // Projected opponent marker (Thief for P1, Runner for P2 when aiming back)
   bestLevel: number;
   bestTime: number | null;
+
+  // ROAD MATE Economy
+  coins: number;
+  rentalTimeRemaining: number;
+  skateboardCooldown: number;
+  skateboardUpgradeLevel: number;
 }

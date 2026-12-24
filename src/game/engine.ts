@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
   GAME_CONFIG,
   type BoostState,
@@ -192,7 +193,12 @@ export class ChaseGameEngine {
   private skateboardAvailable = false;
   private skateboardActive = false;
   private skateboardTimer = 0;
-  private readonly skateboardDuration = 30;
+  private readonly skateboardDuration = 120;
+  private coins = 0;
+  private rentalTimeRemaining = 0;
+  private rentalSaveTimer = 0;
+  private skateboardCooldown = 0;
+  private skateboardUpgradeLevel = 0;
 
   // Thief Physics & Gun (AI in offline, Player 2 in online!)
   private thiefX = 0;
@@ -266,6 +272,9 @@ export class ChaseGameEngine {
       const savedLvl = Number(localStorage.getItem('aegis_best_level') || '1');
       const savedTime = localStorage.getItem('aegis_best_time');
       this.skateboardAvailable = localStorage.getItem('roadmate_skateboard_inventory') === '1';
+      this.coins = Math.max(0, Number(localStorage.getItem('roadmate_coins') || '0'));
+      this.rentalTimeRemaining = Math.max(0, Number(localStorage.getItem('roadmate_rental_time') || '0'));
+      this.skateboardUpgradeLevel = Math.max(0, Number(localStorage.getItem('roadmate_skateboard_upgrade') || '0'));
       if (savedLvl > 0) this.bestLevel = savedLvl;
       if (savedTime) this.bestTime = Number(savedTime);
     } catch {
@@ -407,15 +416,30 @@ export class ChaseGameEngine {
     return new THREE.Mesh(geo, mat);
   }
 
+  // Smooth S-shaped road center offset
+  private getRoadCurve(z: number): number {
+    return Math.sin(z * 0.025) * 4.0;
+  }
+
   private buildChunk(chunkIndex: number, spawnProps: boolean): RoadChunk {
     const rng = mulberry32(this.worldSeed * 73856093 + chunkIndex * 19349663 + 17);
     const group = new THREE.Group();
     const zStart = -chunkIndex * CHUNK_LEN;
     group.position.z = zStart;
 
-    // Road plane
+    // Smooth segmented S-curved road surface
+    const roadGeometry = new THREE.PlaneGeometry(12.2, CHUNK_LEN, 1, 48);
+    roadGeometry.rotateX(-Math.PI / 2);
+    const roadPositions = roadGeometry.attributes.position;
+    for (let i = 0; i < roadPositions.count; i++) {
+      const localZ = roadPositions.getZ(i);
+      roadPositions.setX(i, this.getRoadCurve(zStart + localZ));
+    }
+    roadPositions.needsUpdate = true;
+    roadGeometry.computeVertexNormals();
+
     const roadMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(12.2, CHUNK_LEN),
+      roadGeometry,
       new THREE.MeshStandardMaterial({
         map: this.textures.road,
         roughnessMap: this.textures.roadRoughness,
@@ -423,7 +447,6 @@ export class ChaseGameEngine {
         metalness: 0.72,
       })
     );
-    roadMesh.rotation.x = -Math.PI / 2;
     roadMesh.position.z = -CHUNK_LEN / 2;
     roadMesh.receiveShadow = true;
     group.add(roadMesh);
@@ -434,7 +457,7 @@ export class ChaseGameEngine {
       for (let sx = -4.6; sx <= 4.6; sx += 1.15) {
         const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 3.2), xwMat);
         bar.rotation.x = -Math.PI / 2;
-        bar.position.set(sx, 0.015, -4);
+        bar.position.set(sx + this.getRoadCurve(zStart - 4), 0.015, -4);
         group.add(bar);
       }
     }
@@ -444,13 +467,31 @@ export class ChaseGameEngine {
     const curbMat = new THREE.MeshStandardMaterial({ color: '#9c9690', roughness: 0.8 });
 
     [-1, 1].forEach((side) => {
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.24, CHUNK_LEN), curbMat);
-      curb.position.set(side * 6.32, 0.12, -CHUNK_LEN / 2);
+      // Segmented curved curb
+      const curbGeo = new THREE.BoxGeometry(0.45, 0.24, CHUNK_LEN, 1, 1, 48);
+      const curbPos = curbGeo.attributes.position;
+      for (let i = 0; i < curbPos.count; i++) {
+        const z = curbPos.getZ(i);
+        curbPos.setX(i, curbPos.getX(i) + side * 6.32 + this.getRoadCurve(zStart + z));
+      }
+      curbGeo.translate(0, 0, -CHUNK_LEN / 2);
+      curbGeo.computeVertexNormals();
+      const curb = new THREE.Mesh(curbGeo, curbMat);
+      curb.position.y = 0.12;
       curb.receiveShadow = true;
       group.add(curb);
 
-      const sw = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.2, CHUNK_LEN), swMat);
-      sw.position.set(side * 9.9, 0.1, -CHUNK_LEN / 2);
+      // Segmented curved sidewalk
+      const swGeo = new THREE.BoxGeometry(7.2, 0.2, CHUNK_LEN, 1, 1, 48);
+      const swPos = swGeo.attributes.position;
+      for (let i = 0; i < swPos.count; i++) {
+        const z = swPos.getZ(i);
+        swPos.setX(i, swPos.getX(i) + side * 9.9 + this.getRoadCurve(zStart + z - CHUNK_LEN / 2));
+      }
+      swGeo.translate(0, 0, -CHUNK_LEN / 2);
+      swGeo.computeVertexNormals();
+      const sw = new THREE.Mesh(swGeo, swMat);
+      sw.position.y = 0.1;
       sw.receiveShadow = true;
       group.add(sw);
 
@@ -462,11 +503,19 @@ export class ChaseGameEngine {
         roughness: 0.24,
       });
 
-      const rail = new THREE.Mesh(
-        new THREE.BoxGeometry(0.16, 0.48, CHUNK_LEN),
-        railMat
-      );
-      rail.position.set(side * 6.75, 0.85, -CHUNK_LEN / 2);
+      // Smooth segmented curved metallic guardrail
+      const railGeo = new THREE.CylinderGeometry(0.13, 0.13, CHUNK_LEN, 10, 48);
+      railGeo.rotateX(Math.PI / 2);
+      const railPos = railGeo.attributes.position;
+      for (let i = 0; i < railPos.count; i++) {
+        const z = railPos.getZ(i);
+        railPos.setX(i, railPos.getX(i) + side * 6.75 + this.getRoadCurve(zStart + z - CHUNK_LEN / 2));
+      }
+      railGeo.computeVertexNormals();
+
+      railGeo.translate(0, 0, -CHUNK_LEN / 2);
+      const rail = new THREE.Mesh(railGeo, railMat);
+      rail.position.y = 0.85;
       rail.castShadow = true;
       rail.receiveShadow = true;
       group.add(rail);for (let i = 0; i < 2; i++) {
@@ -475,42 +524,44 @@ export class ChaseGameEngine {
           new THREE.CylinderGeometry(0.08, 0.12, 6.2, 6),
           new THREE.MeshStandardMaterial({ color: '#2b313d', roughness: 0.5, metalness: 0.7 })
         );
-        pole.position.set(side * 6.75, 3.1, lz);
+        pole.position.set(side * 6.75 + this.getRoadCurve(zStart + lz), 3.1, lz);
         pole.castShadow = true;
         group.add(pole);
 
         const arm = new THREE.Mesh(
-          new THREE.BoxGeometry(1.7, 0.1, 0.12),
+          new THREE.CylinderGeometry(0.055, 0.055, 1.7, 8),
           new THREE.MeshStandardMaterial({ color: '#2b313d', roughness: 0.5, metalness: 0.7 })
         );
-        arm.position.set(side * 5.95, 6.15, lz);
+        arm.rotation.z = Math.PI / 2;
+        arm.position.set(side * 5.95 + this.getRoadCurve(zStart + lz), 6.15, lz);
         group.add(arm);
 
         const lamp = new THREE.Mesh(
-          new THREE.BoxGeometry(0.55, 0.14, 0.3),
+          new THREE.CylinderGeometry(0.15, 0.15, 0.55, 12),
           new THREE.MeshBasicMaterial({ color: '#ffd996' })
         );
-        lamp.position.set(side * 5.35, 6.08, lz);
+        lamp.rotation.z = Math.PI / 2;
+        lamp.position.set(side * 5.35 + this.getRoadCurve(zStart + lz), 6.08, lz);
         group.add(lamp);
 
         // Stylized street tree between lamps
         const tz = lz - 14;
         const trunk = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.14, 0.2, 2.4, 6),
+          new THREE.CylinderGeometry(0.14, 0.2, 2.4, 8),
           new THREE.MeshStandardMaterial({ color: '#5c4636', roughness: 0.9 })
         );
-        trunk.position.set(side * 8.1, 1.3, tz);
+        trunk.position.set(side * 8.1 + this.getRoadCurve(zStart + tz), 1.3, tz);
         trunk.castShadow = true;
         group.add(trunk);
 
         const foliage = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(1.55, 0),
+          new THREE.IcosahedronGeometry(1.55, 1),
           new THREE.MeshStandardMaterial({
             color: (chunkIndex + i) % 2 === 0 ? '#5c7344' : '#7a7e44',
             roughness: 0.85,
           })
         );
-        foliage.position.set(side * 8.1, 3.15, tz);
+        foliage.position.set(side * 8.1 + this.getRoadCurve(zStart + tz), 3.15, tz);
         foliage.scale.set(1, 0.88, 1);
         foliage.castShadow = true;
         group.add(foliage);
@@ -528,18 +579,48 @@ export class ChaseGameEngine {
           roughness: 0.52,
           metalness: 0.25,
         });
-        const bldg = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, Math.min(bd, CHUNK_LEN - Math.abs(cursorZ) + 1)), bMat);
         const realD = Math.min(bd, CHUNK_LEN - Math.abs(cursorZ) + 1);
-        bldg.position.set(side * (13.6 + bw / 2), bh / 2 - 0.1, cursorZ - realD / 2);
+        const bldg = new THREE.Mesh(
+          new RoundedBoxGeometry(bw, bh, realD, 3, 0.22),
+          bMat
+        );
+        bldg.position.set(side * (13.6 + bw / 2) + this.getRoadCurve(zStart + cursorZ - realD / 2), bh / 2 - 0.1, cursorZ - realD / 2);
         bldg.receiveShadow = true;
         group.add(bldg);
 
         // Warm rooftop edge parapet / AC unit
+        const roofW = bw * 0.45;
+        const roofH = 2.2;
+        const roofD = realD * 0.35;
+        const roofR = 0.16;
+
+        const roofShape = new THREE.Shape();
+        roofShape.moveTo(-roofW / 2 + roofR, -roofH / 2);
+        roofShape.lineTo(roofW / 2 - roofR, -roofH / 2);
+        roofShape.quadraticCurveTo(roofW / 2, -roofH / 2, roofW / 2, -roofH / 2 + roofR);
+        roofShape.lineTo(roofW / 2, roofH / 2 - roofR);
+        roofShape.quadraticCurveTo(roofW / 2, roofH / 2, roofW / 2 - roofR, roofH / 2);
+        roofShape.lineTo(-roofW / 2 + roofR, roofH / 2);
+        roofShape.quadraticCurveTo(-roofW / 2, roofH / 2, -roofW / 2, roofH / 2 - roofR);
+        roofShape.lineTo(-roofW / 2, -roofH / 2 + roofR);
+        roofShape.quadraticCurveTo(-roofW / 2, -roofH / 2, -roofW / 2 + roofR, -roofH / 2);
+
+        const roofGeometry = new THREE.ExtrudeGeometry(roofShape, {
+          depth: roofD,
+          bevelEnabled: true,
+          bevelSegments: 1,
+          steps: 1,
+          bevelSize: 0.06,
+          bevelThickness: 0.06,
+          curveSegments: 2,
+        });
+        roofGeometry.translate(0, 0, -roofD / 2);
+
         const roof = new THREE.Mesh(
-          new THREE.BoxGeometry(bw * 0.45, 2.2, realD * 0.35),
+          roofGeometry,
           new THREE.MeshStandardMaterial({ color: '#39404e', roughness: 0.75 })
         );
-        roof.position.set(side * (13.6 + bw / 2), bh + 1.0, cursorZ - realD / 2);
+        roof.position.set(side * (13.6 + bw / 2) + this.getRoadCurve(zStart + cursorZ - realD / 2), bh + 1.0, cursorZ - realD / 2);
         group.add(roof);
 
         cursorZ -= realD + 1.5;
@@ -549,28 +630,29 @@ export class ChaseGameEngine {
     // Overhead highway sign gantry every 3rd chunk for exhilarating speed parallax!
     if (chunkIndex > 0 && chunkIndex % 3 === 0) {
       const steel = new THREE.MeshStandardMaterial({ color: '#343c4a', roughness: 0.45, metalness: 0.7 });
+      const gantryX = this.getRoadCurve(zStart - CHUNK_LEN * 0.5);
       const legL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 8.2, 0.45), steel);
-      legL.position.set(-6.8, 4.1, -CHUNK_LEN * 0.5);
+      legL.position.set(-6.8 + gantryX, 4.1, -CHUNK_LEN * 0.5);
       group.add(legL);
       const legR = legL.clone();
-      legR.position.x = 6.8;
+      legR.position.x = 6.8 + gantryX;
       group.add(legR);
       const beam = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.5, 0.5), steel);
-      beam.position.set(0, 8.1, -CHUNK_LEN * 0.5);
+      beam.position.set(gantryX, 8.1, -CHUNK_LEN * 0.5);
       group.add(beam);
 
       const signBoard = new THREE.Mesh(
         new THREE.BoxGeometry(7.4, 1.45, 0.22),
         new THREE.MeshStandardMaterial({ color: '#145a4c', roughness: 0.42, emissive: '#0c2e28', emissiveIntensity: 0.4 })
       );
-      signBoard.position.set(0, 8.1, -CHUNK_LEN * 0.5 + 0.32);
+      signBoard.position.set(gantryX, 8.1, -CHUNK_LEN * 0.5 + 0.32);
       group.add(signBoard);
 
       const stripe = new THREE.Mesh(
         new THREE.BoxGeometry(6.9, 0.16, 0.24),
         new THREE.MeshBasicMaterial({ color: '#ffe18f' })
       );
-      stripe.position.set(0, 7.6, -CHUNK_LEN * 0.5 + 0.34);
+      stripe.position.set(gantryX, 7.6, -CHUNK_LEN * 0.5 + 0.34);
       group.add(stripe);
     }
 
@@ -624,7 +706,7 @@ export class ChaseGameEngine {
             height = 2.05;
           }
 
-          mesh.position.set(lx, 0, rz);
+          mesh.position.set(lx + this.getRoadCurve(zStart + rz), 0, rz);
           group.add(mesh);
 
           obstacles.push({
@@ -643,7 +725,7 @@ export class ChaseGameEngine {
         if (rng() < 0.26) {
           const openLaneX = shuffledLanes[2];
           const pm = buildShieldPickup();
-          pm.position.set(openLaneX, 1.35, rz);
+          pm.position.set(openLaneX + this.getRoadCurve(zStart + rz), 1.35, rz);
           group.add(pm);
           pickups.push({
             kind: 'shield',
@@ -661,7 +743,7 @@ export class ChaseGameEngine {
         const giftLane = LANES[Math.floor(rng() * LANES.length)];
         const giftZ = -CHUNK_LEN * 0.5;
         const gift = buildSkateboardGiftBox();
-        gift.position.set(giftLane, 1.2, giftZ);
+        gift.position.set(giftLane + this.getRoadCurve(zStart + giftZ), 1.2, giftZ);
         group.add(gift);
         pickups.push({
           kind: "skateboard",
@@ -675,6 +757,16 @@ export class ChaseGameEngine {
 
     this.scene.add(group);
     return { index: chunkIndex, group, zStart, obstacles, pickups };
+  }
+
+  private saveEconomy(): void {
+    try {
+      localStorage.setItem('roadmate_coins', String(this.coins));
+      localStorage.setItem('roadmate_rental_time', String(this.rentalTimeRemaining));
+      localStorage.setItem('roadmate_skateboard_upgrade', String(this.skateboardUpgradeLevel));
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   private saveSkateboardInventory(): void {
@@ -1097,12 +1189,64 @@ export class ChaseGameEngine {
     this.emitSnapshot();
   }
 
+  public purchaseSkateboardRental(): boolean {
+    const rentalPrice = 500;
+    if (this.coins < rentalPrice) {
+      this.triggerEvent('NOT ENOUGH COINS!', 'amber');
+      this.emitSnapshot();
+      return false;
+    }
+
+    this.coins -= rentalPrice;
+    this.rentalTimeRemaining += 7200;
+    this.saveEconomy();
+    this.triggerEvent('SKATEBOARD RENTAL +2 HOURS!', 'emerald');
+    this.emitSnapshot();
+    return true;
+  }
+    public purchaseSkateboardUpgrade(): boolean {
+    if (this.rentalTimeRemaining <= 0) {
+      this.triggerEvent('ACTIVE RENTAL REQUIRED!', 'amber');
+      this.emitSnapshot();
+      return false;
+    }
+
+    const prices = [200, 400, 600];
+    if (this.skateboardUpgradeLevel >= 3) {
+      this.triggerEvent('MAXIMUM UPGRADE REACHED!', 'amber');
+      this.emitSnapshot();
+      return false;
+    }
+
+    const price = prices[this.skateboardUpgradeLevel];
+
+    if (this.coins < price) {
+      this.triggerEvent('NOT ENOUGH COINS!', 'amber');
+      this.emitSnapshot();
+      return false;
+    }
+
+    this.coins -= price;
+    this.skateboardUpgradeLevel++;
+    this.saveEconomy();
+
+    this.triggerEvent(
+      `SKATEBOARD UPGRADE LEVEL ${this.skateboardUpgradeLevel}!`,
+      'emerald'
+    );
+    this.emitSnapshot();
+    return true;
+  }
   public activateSkateboard(): void {
     if (this.mode !== "playing") return;
     if (this.playStyle === "online" && this.role === "thief") return;
-    if (!this.skateboardAvailable || this.skateboardActive) return;
-    this.skateboardAvailable = false;
-    this.saveSkateboardInventory();
+    if (this.rentalTimeRemaining <= 0) {
+      this.triggerEvent("SKATEBOARD RENTAL REQUIRED!", "amber");
+      this.emitSnapshot();
+      return;
+    }
+    if (this.skateboardActive || this.skateboardCooldown > 0) return;
+
     this.skateboardActive = true;
     this.skateboardTimer = this.skateboardDuration;
     this.triggerEvent("SKATEBOARD ACTIVATED!", "amber");
@@ -1553,14 +1697,35 @@ export class ChaseGameEngine {
       }
     }
 
-    // ROAD MATE Skateboard Timer
+    // ROAD MATE Skateboard Ride Timer
     if (this.skateboardActive) {
       this.skateboardTimer = Math.max(0, this.skateboardTimer - dt);
       if (this.skateboardTimer <= 0) {
         this.skateboardActive = false;
-        this.triggerEvent('SKATEBOARD TIME OVER!', 'amber');
+        this.skateboardCooldown = 120;
+        this.triggerEvent('SKATEBOARD TIME OVER! COOLDOWN: 2 MIN', 'amber');
       }
     }
+
+    // ROAD MATE active-play rental and ride cooldown timers
+    if (this.rentalTimeRemaining > 0) {
+      this.rentalTimeRemaining = Math.max(0, this.rentalTimeRemaining - dt);
+      this.rentalSaveTimer += dt;
+      if (this.rentalSaveTimer >= 1) {
+        this.rentalSaveTimer = 0;
+        this.saveEconomy();
+      }
+
+      if (this.rentalTimeRemaining === 0) {
+        this.skateboardActive = false;
+        this.skateboardTimer = 0;
+        this.skateboardAvailable = false;
+        this.triggerEvent('SKATEBOARD RENTAL EXPIRED!', 'amber');
+        this.saveEconomy();
+      }
+    }
+
+    this.skateboardCooldown = Math.max(0, this.skateboardCooldown - dt);
 
     // 4. Player Forward Speed & Lateral Control
     this.invulnTimer = Math.max(0, this.invulnTimer - dt);
@@ -1568,6 +1733,10 @@ export class ChaseGameEngine {
     this.perfectMomentumTimer = Math.max(0, this.perfectMomentumTimer - dt);
 
     let targetSpeed = 21.8 + (this.level - 1) * 0.5;
+        if (this.skateboardActive) {
+      const speedBoost = [0, 0.05, 0.10, 0.15][this.skateboardUpgradeLevel];
+      targetSpeed *= 1 + speedBoost;
+    }
     if (this.shieldActive && this.perfectMomentumTimer <= 0) {
       targetSpeed *= 0.84; // Risk-reward: camping shield slows pursuit slightly
     }
@@ -1683,10 +1852,15 @@ export class ChaseGameEngine {
         } catch {}
       }
       if (this.playStyle === 'offline' && (this.bestTime === null || this.elapsedTime < this.bestTime)) {
-        this.bestTime = this.elapsedTime;
+                 this.bestTime = this.elapsedTime;
         try {
           localStorage.setItem('aegis_best_time', this.bestTime.toFixed(2));
         } catch {}
+      }
+              if (this.playStyle === 'offline') {
+        this.coins += 100;
+        this.saveEconomy();
+        this.triggerEvent('+100 COINS! LEVEL REWARD', 'emerald');
       }
       this.emitSnapshot();
       return;
@@ -2042,7 +2216,8 @@ export class ChaseGameEngine {
           if (this.skateboardActive) {
             this.skateboardActive = false;
             this.skateboardTimer = 0;
-            this.triggerEvent('SKATEBOARD BROKE! RUN ON FOOT!', 'amber');
+            this.skateboardCooldown = 120;
+            this.triggerEvent('SKATEBOARD BROKE! COOLDOWN: 2 MIN', 'amber');
           }
 
           if (this.invulnTimer <= 0) {
@@ -2259,7 +2434,7 @@ export class ChaseGameEngine {
     this.sunLight.target.updateMatrixWorld();
 
     // Player root & banking
-    this.playerRig.root.position.set(this.playerX, this.playerY, this.playerZ);
+    this.playerRig.root.position.set(this.playerX + this.getRoadCurve(this.playerZ), this.playerY, this.playerZ);
     this.playerRig.skateboard.visible = this.skateboardActive;
     const leanZ = -this.playerVX * 0.025;
     const forwardLean = this.boostState === 'active' ? -0.34 : -0.18;
@@ -2331,7 +2506,7 @@ export class ChaseGameEngine {
     this.playerRig.boostFillBar.position.y = 0.17 + boostRatio * 0.15;
 
     // Thief transforms & over-the-shoulder aiming pose (including jump Y!)
-    this.thiefRig.root.position.set(this.thiefX, this.thiefY, this.thiefZ);
+    this.thiefRig.root.position.set(this.thiefX + this.getRoadCurve(this.thiefZ), this.thiefY, this.thiefZ);
     const tsp = Math.sin(this.thiefStride);
     const tcp = Math.cos(this.thiefStride);
     this.thiefRig.body.position.y = this.thiefY > 0.05 ? 0 : Math.abs(tcp) * 0.1;
@@ -2388,32 +2563,32 @@ export class ChaseGameEngine {
       if (this.thiefLookBack) {
         // Over-the-shoulder aiming camera looking backward straight at pursuing Man!
         desiredPos = new THREE.Vector3(
-          this.thiefX + 1.05 + sx,
+          this.thiefX + this.getRoadCurve(this.thiefZ) + 1.05 + sx,
           2.65 + this.thiefY * 0.45 + sy,
           this.thiefZ - 4.8
         );
         desiredLook = new THREE.Vector3(
-          this.playerX + this.thiefAimOffset * 4.2,
+          this.playerX + this.getRoadCurve(this.playerZ) + this.thiefAimOffset * 4.2,
           1.45 + this.playerY * 0.25,
           this.playerZ + 1.5
         );
       } else {
         // Crisp forward chase camera behind Thief so obstacles ahead are crystal clear!
         desiredPos = new THREE.Vector3(
-          this.thiefX * 0.65 + sx,
+          this.thiefX * 0.65 + this.getRoadCurve(this.thiefZ) + sx,
           3.95 + this.thiefY * 0.45 + sy,
           this.thiefZ + 7.2
         );
-        desiredLook = new THREE.Vector3(this.thiefX * 0.45, 1.45 + this.thiefY * 0.2, this.thiefZ - 17);
+        desiredLook = new THREE.Vector3(this.thiefX * 0.45 + this.getRoadCurve(this.thiefZ - 17), 1.45 + this.thiefY * 0.2, this.thiefZ - 17);
       }
     } else {
       desiredPos = new THREE.Vector3(
-        this.playerX * 0.62 + sx,
+        this.playerX * 0.62 + this.getRoadCurve(this.playerZ) + sx,
         3.55 + this.playerY * 0.45 + sy,
         this.playerZ + (this.boostState === 'active' ? 6.5 : 7.4)
       );
       desiredLook = new THREE.Vector3(
-        THREE.MathUtils.lerp(this.playerX, this.thiefX, 0.45),
+        THREE.MathUtils.lerp(this.playerX + this.getRoadCurve(this.playerZ - 14), this.thiefX + this.getRoadCurve(this.playerZ - 14), 0.45),
         1.65 + this.playerY * 0.25,
         this.playerZ - 14
       );
@@ -2485,6 +2660,10 @@ export class ChaseGameEngine {
       skateboardAvailable: this.skateboardAvailable,
       skateboardActive: this.skateboardActive,
       skateboardTimer: Math.max(0, this.skateboardTimer),
+      coins: this.coins,
+      rentalTimeRemaining: this.rentalTimeRemaining,
+      skateboardCooldown: this.skateboardCooldown,
+      skateboardUpgradeLevel: this.skateboardUpgradeLevel,
 
       shieldActive: this.shieldActive,
       shieldEnergy: this.shieldEnergy,

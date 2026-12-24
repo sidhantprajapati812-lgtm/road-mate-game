@@ -29,7 +29,7 @@ export interface PlayerRig {
 
 export interface ThiefRig {
   root: THREE.Group;
-  skateboard: THREE.Group;
+
   body: THREE.Group;
   torso: THREE.Group;
   head: THREE.Group;
@@ -46,6 +46,44 @@ export interface ThiefRig {
   laserLine: THREE.Mesh;
   laserMat: THREE.MeshBasicMaterial;
   headAnchor: THREE.Object3D;
+}
+
+
+// Lightweight rounded geometry helper for ROAD MATE
+function makeRoundedPart(
+  width: number,
+  height: number,
+  depth: number,
+  material: THREE.Material,
+  radius = 0.06
+): THREE.Mesh {
+  const shape = new THREE.Shape();
+  const r = Math.min(radius, width / 2, height / 2);
+
+  shape.moveTo(-width / 2 + r, -height / 2);
+  shape.lineTo(width / 2 - r, -height / 2);
+  shape.quadraticCurveTo(width / 2, -height / 2, width / 2, -height / 2 + r);
+  shape.lineTo(width / 2, height / 2 - r);
+  shape.quadraticCurveTo(width / 2, height / 2, width / 2 - r, height / 2);
+  shape.lineTo(-width / 2 + r, height / 2);
+  shape.quadraticCurveTo(-width / 2, height / 2, -width / 2, height / 2 - r);
+  shape.lineTo(-width / 2, -height / 2 + r);
+  shape.quadraticCurveTo(-width / 2, -height / 2, -width / 2 + r, -height / 2);
+
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelSegments: 2,
+    steps: 1,
+    bevelSize: r * 0.35,
+    bevelThickness: r * 0.35,
+    curveSegments: 3,
+  });
+
+  geometry.translate(0, 0, -depth / 2);
+  geometry.computeVertexNormals();
+
+  return new THREE.Mesh(geometry, material);
 }
 
 function enableShadows(obj: THREE.Object3D): void {
@@ -84,25 +122,45 @@ export function buildPlayerRig(textures: GameTextures): PlayerRig {
   body.add(torso);
 
   // Chest jacket
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.58, 0.3), jacketMat);
-  chest.position.y = 0.29;
+  // Natural tapered human torso
+  const chestGeo = new THREE.SphereGeometry(1, 16, 12);
+  const chest = new THREE.Mesh(chestGeo, jacketMat);
+  chest.scale.set(0.29, 0.34, 0.19);
+  chest.position.set(0, 0.34, 0);
   torso.add(chest);
 
+  // Rounded shoulder transitions
+  for (const side of [-1, 1]) {
+    const shoulder = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 12, 10),
+      jacketMat
+    );
+    shoulder.scale.set(1, 0.9, 0.9);
+    shoulder.position.set(side * 0.25, 0.52, 0);
+    torso.add(shoulder);
+  }
+
   // Tactical waist belt
-  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.28), gearMat);
+  const belt = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.205, 0.17, 0.11, 20, 1),
+    gearMat
+  );
   belt.position.y = 0.04;
   torso.add(belt);
 
   // Shoulder cyan stripes
-  const stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.05, 0.32), trimMat);
-  stripeL.position.set(-0.21, 0.56, 0);
+  const stripeGeo = new THREE.SphereGeometry(1, 12, 8);
+  const stripeL = new THREE.Mesh(stripeGeo, trimMat);
+  stripeL.scale.set(0.13, 0.035, 0.17);
+  stripeL.position.set(-0.23, 0.57, -0.015);
   torso.add(stripeL);
+
   const stripeR = stripeL.clone();
-  stripeR.position.x = 0.21;
+  stripeR.position.x = 0.23;
   torso.add(stripeR);
 
   // Diegetic tactical backpack (Shield gauge + Booster thruster core!)
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.44, 0.18), gearMat);
+  const pack = makeRoundedPart(0.36, 0.44, 0.18, gearMat, 0.07);
   pack.position.set(0, 0.32, 0.21);
   torso.add(pack);
 
@@ -176,11 +234,11 @@ export function buildPlayerRig(textures: GameTextures): PlayerRig {
   head.position.set(0, 0.62, 0);
   torso.add(head);
 
-  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.29, 0.27), skinMat);
+  const skull = makeRoundedPart(0.27, 0.29, 0.27, skinMat, 0.08);
   skull.position.y = 0.16;
   head.add(skull);
 
-  const hair = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.13, 0.3), hairMat);
+  const hair = makeRoundedPart(0.29, 0.13, 0.3, hairMat, 0.055);
   hair.position.set(0, 0.28, 0.02);
   head.add(hair);
 
@@ -197,16 +255,16 @@ export function buildPlayerRig(textures: GameTextures): PlayerRig {
   rightArm.position.set(0.32, 0.52, 0);
   torso.add(rightArm);
 
-  const rUpper = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.14), jacketMat);
+  const rUpper = makeRoundedPart(0.14, 0.32, 0.14, jacketMat, 0.055);
   rUpper.position.y = -0.15;
   rightArm.add(rUpper);
 
-  const rForearm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.12), skinMat);
+  const rForearm = makeRoundedPart(0.12, 0.28, 0.12, skinMat, 0.045);
   rForearm.position.set(0, -0.36, -0.05);
   rForearm.rotation.x = -0.6;
   rightArm.add(rForearm);
 
-  const rFist = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.11), gearMat);
+  const rFist = makeRoundedPart(0.11, 0.11, 0.11, gearMat, 0.045);
   rFist.position.set(0, -0.44, -0.18);
   rightArm.add(rFist);
 
@@ -215,7 +273,7 @@ export function buildPlayerRig(textures: GameTextures): PlayerRig {
   leftArm.position.set(-0.32, 0.52, 0);
   torso.add(leftArm);
 
-  const lUpper = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.14), jacketMat);
+  const lUpper = makeRoundedPart(0.14, 0.32, 0.14, jacketMat, 0.055);
   lUpper.position.y = -0.15;
   leftArm.add(lUpper);
 
@@ -223,7 +281,7 @@ export function buildPlayerRig(textures: GameTextures): PlayerRig {
   leftForearm.position.set(0, -0.28, 0);
   leftArm.add(leftForearm);
 
-  const lFore = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.28, 0.13), gearMat);
+  const lFore = makeRoundedPart(0.13, 0.28, 0.13, gearMat, 0.045);
   lFore.position.set(0, -0.12, -0.04);
   leftForearm.add(lFore);
 
@@ -290,7 +348,7 @@ export function buildPlayerRig(textures: GameTextures): PlayerRig {
     leg.position.set(xSign * 0.14, 0.98, 0);
     body.add(leg);
 
-    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.19), pantsMat);
+    const thigh = makeRoundedPart(0.18, 0.48, 0.19, pantsMat, 0.055);
     thigh.position.y = -0.22;
     leg.add(thigh);
 
@@ -298,15 +356,15 @@ export function buildPlayerRig(textures: GameTextures): PlayerRig {
     knee.position.set(0, -0.46, 0);
     leg.add(knee);
 
-    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.44, 0.16), pantsMat);
+    const shin = makeRoundedPart(0.15, 0.44, 0.16, pantsMat, 0.05);
     shin.position.y = -0.22;
     knee.add(shin);
 
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.12, 0.31), shoeMat);
+    const shoe = makeRoundedPart(0.17, 0.12, 0.31, shoeMat, 0.045);
     shoe.position.set(0, -0.45, -0.06);
     knee.add(shoe);
 
-    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.32), soleMat);
+    const sole = makeRoundedPart(0.18, 0.04, 0.32, soleMat, 0.015);
     sole.position.set(0, -0.5, -0.06);
     knee.add(sole);
 
@@ -333,16 +391,10 @@ export function buildPlayerRig(textures: GameTextures): PlayerRig {
     roughness: 0.55,
   });
 
-  const deck = new THREE.Mesh(
-    new THREE.BoxGeometry(0.48, 0.07, 1.05),
-    deckMat
-  );
+  const deck = makeRoundedPart(0.48, 0.07, 1.05, deckMat, 0.035);
   skateboard.add(deck);
 
-  const edge = new THREE.Mesh(
-    new THREE.BoxGeometry(0.5, 0.025, 0.92),
-    edgeMat
-  );
+  const edge = makeRoundedPart(0.5, 0.025, 0.92, edgeMat, 0.012);
   edge.position.y = -0.035;
   skateboard.add(edge);
 
@@ -418,11 +470,26 @@ export function buildThiefRig(): ThiefRig {
   torso.position.y = 1.02;
   body.add(torso);
 
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.56, 0.29), jacketMat);
-  chest.position.y = 0.28;
+  // Natural curved thief torso
+  const chest = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 16, 12),
+    jacketMat
+  );
+  chest.scale.set(0.29, 0.34, 0.19);
+  chest.position.set(0, 0.34, 0);
   torso.add(chest);
 
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.51, 0.08, 0.31), accentMat);
+  // Rounded shoulders
+  for (const side of [-1, 1]) {
+    const shoulder = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 12, 10),
+      jacketMat
+    );
+    shoulder.position.set(side * 0.25, 0.52, 0);
+    torso.add(shoulder);
+  }
+
+  const stripe = makeRoundedPart(0.51, 0.08, 0.31, accentMat, 0.035);
   stripe.position.y = 0.42;
   torso.add(stripe);
 
@@ -432,11 +499,11 @@ export function buildThiefRig(): ThiefRig {
   duffel.rotation.z = 0.48;
   torso.add(duffel);
 
-  const bagBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.62, 12), duffelMat);
+  const bagBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.62, 24), duffelMat);
   bagBody.rotation.z = Math.PI / 2;
   duffel.add(bagBody);
 
-  const bagStrap1 = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.06, 12), strapMat);
+  const bagStrap1 = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.06, 24), strapMat);
   bagStrap1.rotation.z = Math.PI / 2;
   bagStrap1.position.x = -0.18;
   duffel.add(bagStrap1);
@@ -449,17 +516,17 @@ export function buildThiefRig(): ThiefRig {
   head.position.set(0, 0.62, 0);
   torso.add(head);
 
-  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 0.26), skinMat);
+  const skull = makeRoundedPart(0.26, 0.28, 0.26, skinMat, 0.075);
   skull.position.y = 0.15;
   head.add(skull);
 
   // Dark bandit mask covering lower face
-  const mask = new THREE.Mesh(new THREE.BoxGeometry(0.275, 0.13, 0.275), beanieMat);
+  const mask = makeRoundedPart(0.275, 0.13, 0.275, beanieMat, 0.045);
   mask.position.y = 0.09;
   head.add(mask);
 
   // Knit beanie
-  const beanie = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.14, 0.29), beanieMat);
+  const beanie = makeRoundedPart(0.29, 0.14, 0.29, beanieMat, 0.055);
   beanie.position.y = 0.27;
   head.add(beanie);
 
@@ -471,10 +538,10 @@ export function buildThiefRig(): ThiefRig {
   const leftArm = new THREE.Group();
   leftArm.position.set(-0.31, 0.5, 0);
   torso.add(leftArm);
-  const lUpper = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.3, 0.14), jacketMat);
+  const lUpper = makeRoundedPart(0.14, 0.3, 0.14, jacketMat, 0.045);
   lUpper.position.y = -0.14;
   leftArm.add(lUpper);
-  const lFore = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.12), darkMat);
+  const lFore = makeRoundedPart(0.12, 0.28, 0.12, darkMat, 0.04);
   lFore.position.set(0, -0.34, -0.04);
   lFore.rotation.x = -0.5;
   leftArm.add(lFore);
@@ -484,11 +551,11 @@ export function buildThiefRig(): ThiefRig {
   rightArm.position.set(0.31, 0.5, 0);
   torso.add(rightArm);
 
-  const rUpper = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.3, 0.14), jacketMat);
+  const rUpper = makeRoundedPart(0.14, 0.3, 0.14, jacketMat, 0.045);
   rUpper.position.y = -0.14;
   rightArm.add(rUpper);
 
-  const rFore = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.12), darkMat);
+  const rFore = makeRoundedPart(0.12, 0.28, 0.12, darkMat, 0.04);
   rFore.position.set(0, -0.35, -0.04);
   rightArm.add(rFore);
 
@@ -551,7 +618,7 @@ export function buildThiefRig(): ThiefRig {
     leg.position.set(xSign * 0.14, 0.98, 0);
     body.add(leg);
 
-    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.19), darkMat);
+    const thigh = makeRoundedPart(0.18, 0.48, 0.19, darkMat, 0.055);
     thigh.position.y = -0.22;
     leg.add(thigh);
 
@@ -559,11 +626,11 @@ export function buildThiefRig(): ThiefRig {
     knee.position.set(0, -0.46, 0);
     leg.add(knee);
 
-    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.44, 0.16), darkMat);
+    const shin = makeRoundedPart(0.15, 0.44, 0.16, darkMat, 0.05);
     shin.position.y = -0.22;
     knee.add(shin);
 
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.12, 0.3), jacketMat);
+    const shoe = makeRoundedPart(0.17, 0.12, 0.3, jacketMat, 0.055);
     shoe.position.set(0, -0.45, -0.06);
     knee.add(shoe);
 
@@ -637,31 +704,31 @@ export function buildCar(colorHex: string, isVan = false): THREE.Group {
   const headMat = new THREE.MeshStandardMaterial({ color: '#fff3cf', emissive: '#ffd782', emissiveIntensity: 0.9 });
 
   if (isVan) {
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.65, 4.6), bodyMat);
+    const hull = makeRoundedPart(2.1, 1.65, 4.6, bodyMat, 0.22);
     hull.position.y = 1.15;
     g.add(hull);
-    const wind = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.62, 0.9), glassMat);
+    const wind = makeRoundedPart(1.92, 0.62, 0.9, glassMat, 0.10);
     wind.position.set(0, 1.55, -1.78);
     g.add(wind);
-    const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.52, 0.08), glassMat);
+    const rearGlass = makeRoundedPart(1.6, 0.52, 0.08, glassMat, 0.07);
     rearGlass.position.set(0, 1.52, 2.29);
     g.add(rearGlass);
   } else {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.66, 4.35), bodyMat);
+    const base = makeRoundedPart(1.96, 0.66, 4.35, bodyMat, 0.16);
     base.position.y = 0.66;
     g.add(base);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.62, 2.25), bodyMat);
+    const cabin = makeRoundedPart(1.74, 0.62, 2.25, bodyMat, 0.16);
     cabin.position.set(0, 1.24, 0.18);
     g.add(cabin);
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.46, 2.02), glassMat);
+    const glass = makeRoundedPart(1.78, 0.46, 2.02, glassMat, 0.09);
     glass.position.set(0, 1.24, 0.18);
     g.add(glass);
   }
 
   // Wheels
-  const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 12);
+  const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 24, 1);
   wheelGeo.rotateZ(Math.PI / 2);
-  const rimGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.3, 8);
+  const rimGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.3, 24, 1);
   rimGeo.rotateZ(Math.PI / 2);
 
   [
@@ -680,21 +747,23 @@ export function buildCar(colorHex: string, isVan = false): THREE.Group {
 
   // Glowing tail lights facing the runner (+Z)!
   [-0.68, 0.68].forEach((tx) => {
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.08), tailMat);
+    const tl = makeRoundedPart(0.36, 0.16, 0.08, tailMat, 0.035);
     tl.position.set(tx, isVan ? 0.78 : 0.74, isVan ? 2.3 : 2.18);
     g.add(tl);
 
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.08), headMat);
+    const hl = makeRoundedPart(0.34, 0.16, 0.08, headMat, 0.035);
     hl.position.set(tx, isVan ? 0.78 : 0.7, isVan ? -2.3 : -2.18);
     g.add(hl);
   });
 
   // Roof taxi sign for yellow cars
   if (colorHex.toLowerCase() === '#e6a825') {
-    const sign = new THREE.Mesh(
-      new THREE.BoxGeometry(0.65, 0.18, 0.26),
-      new THREE.MeshStandardMaterial({ color: '#fff3d1', emissive: '#ffcf5c', emissiveIntensity: 0.7 })
-    );
+    const signMat = new THREE.MeshStandardMaterial({
+      color: '#fff3d1',
+      emissive: '#ffcf5c',
+      emissiveIntensity: 0.7
+    });
+    const sign = makeRoundedPart(0.65, 0.18, 0.26, signMat, 0.055);
     sign.position.set(0, 1.62, 0.18);
     g.add(sign);
   }

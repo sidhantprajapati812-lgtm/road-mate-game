@@ -78,6 +78,10 @@ const INITIAL_SNAP: HudSnapshot = {
   thiefMarker: { visible: false, x: 0.5, y: 0.35, aiming: false, firing: false, dangerRatio: 0 },
   bestLevel: 1,
   bestTime: null,
+  coins: 0,
+  rentalTimeRemaining: 0,
+  skateboardCooldown: 0,
+  skateboardUpgradeLevel: 0,
 };
 
 function formatTime(sec: number): string {
@@ -398,7 +402,7 @@ export function App() {
                 {/* Mode 1: Play vs Computer (Offline) */}
                 <button
                   type="button"
-                  onClick={() => engineRef.current?.startGame(1)}
+                  onClick={() => handleStartSolo()}
                   className="premium-card group cursor-pointer text-left rounded-3xl p-5 md:p-6 transition-all hover:scale-[1.03] active:scale-[0.98] border border-amber-400/50 bg-gradient-to-br from-slate-900 via-slate-950 to-black shadow-[0_14px_45px_rgba(245,158,11,0.18)] backdrop-blur-xl"
                 >
                   <div className="flex items-center justify-between">
@@ -554,7 +558,37 @@ export function App() {
                 </div>
               </div>
             </div>
+                     {/* ROAD MATE ECONOMY SHOP */}
+            {!isThiefOnline && (
+              <div className="pointer-events-auto col-span-2 sm:col-span-1 hud-glass rounded-xl p-2 flex flex-wrap items-center gap-2">
+                <div className="text-amber-300 text-xs font-extrabold">
+                  🪙 {snap.coins}
+                </div>
 
+                <div className="text-[10px] text-cyan-200">
+                  RENTAL: {Math.floor(snap.rentalTimeRemaining / 60)}m
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.purchaseSkateboardRental()}
+                  className="rounded-lg bg-amber-500/20 border border-amber-400/50 px-2 py-1 text-[10px] font-bold text-amber-200"
+                >
+                  RENT · 500
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.purchaseSkateboardUpgrade()}
+                  disabled={snap.rentalTimeRemaining <= 0 || snap.skateboardUpgradeLevel >= 3}
+                  className="rounded-lg bg-cyan-500/20 border border-cyan-400/50 px-2 py-1 text-[10px] font-bold text-cyan-200 disabled:opacity-40"
+                >
+                  {snap.skateboardUpgradeLevel >= 3
+                    ? 'MAX LEVEL'
+                    : `UPGRADE · ${[200, 400, 600][snap.skateboardUpgradeLevel]}`}
+                </button>
+              </div>
+            )}
             {/* Top Center: Distance Gap Bar */}
             <div className="hud-glass rounded-2xl px-2 sm:px-4 py-2 sm:py-2.5 col-span-2 row-start-2 min-w-0 w-full sm:col-auto sm:row-auto sm:w-auto sm:min-w-[200px] md:min-w-[290px] flex flex-col items-center">
               <div className="w-full flex items-center justify-between text-[11px] font-bold tracking-[0.14em]">
@@ -821,19 +855,27 @@ export function App() {
               <button
                 type="button"
                 onClick={() => engineRef.current?.activateSkateboard()}
-                disabled={!snap.skateboardAvailable || snap.skateboardActive}
+                disabled={
+                 snap.rentalTimeRemaining <= 0 ||
+                 snap.skateboardActive ||
+                  snap.skateboardCooldown > 0
+}
                 className={`pointer-events-auto absolute right-3 bottom-32 z-30 flex h-[68px] w-[68px] flex-col items-center justify-center rounded-full border-2 transition active:scale-90 ${
-                  snap.skateboardAvailable
+                  snap.rentalTimeRemaining > 0 && snap.skateboardCooldown <= 0
                     ? 'border-amber-300 bg-slate-950/90 text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.4)]'
                     : 'border-slate-500/40 bg-slate-950/70 text-slate-500'
                 }`}
               >
                 <Footprints className="h-6 w-6" />
                 <span className="mt-1 text-[10px] font-extrabold">
-                  {snap.skateboardActive
-                    ? `${snap.skateboardTimer.toFixed(0)}s`
-                    : snap.skateboardAvailable ? 'SKATE' : 'EMPTY'}
-                </span>
+  {snap.skateboardActive
+    ? `${snap.skateboardTimer.toFixed(0)}s`
+    : snap.rentalTimeRemaining <= 0
+    ? 'RENT'
+    : snap.skateboardCooldown > 0
+    ? `WAIT ${Math.ceil(snap.skateboardCooldown)}s`
+    : 'SKATE'}
+</span>
               </button>
             )}
 
