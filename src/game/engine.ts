@@ -15,6 +15,7 @@ import { type NetMessage, type PeerNetwork } from './network';
 import {
   buildBarricade,
   buildCar,
+  buildCoinPickup,
   buildPlayerRig,
   buildShieldPickup,
   buildSkateboardGiftBox,
@@ -50,7 +51,7 @@ interface Obstacle {
 }
 
 interface Pickup {
-  kind: 'shield' | 'skateboard';
+  kind: 'shield' | 'skateboard' | 'coin';
   mesh: THREE.Group;
   x: number;
   z: number;
@@ -738,6 +739,28 @@ export class ChaseGameEngine {
         }
       }
     }
+      // ROAD MATE Coin Trail
+      if (spawnProps && chunkIndex >= 1) {
+        const coinLane = LANES[Math.floor(rng() * LANES.length)];
+        for (const coinZ of [-27, -30, -33]) {
+          const coin = buildCoinPickup();
+          coin.position.set(
+            coinLane + this.getRoadCurve(zStart + coinZ),
+            1.35,
+            coinZ
+          );
+          group.add(coin);
+          pickups.push({
+            kind: 'coin',
+            mesh: coin,
+            x: coinLane,
+            z: zStart + coinZ,
+            collected: false,
+            phase: rng() * Math.PI * 2,
+          });
+        }
+      }
+
       // Rare ROAD MATE Skateboard Gift Box
       if (spawnProps && chunkIndex >= 6 && chunkIndex % 6 === 0 && rng() < 0.65) {
         const giftLane = LANES[Math.floor(rng() * LANES.length)];
@@ -2165,7 +2188,13 @@ export class ChaseGameEngine {
           pk.collected = true;
           pk.mesh.visible = false;
 
-          if (pk.kind === 'shield') {
+          if (pk.kind === 'coin') {
+            this.coins += 10;
+            this.saveEconomy();
+            this.triggerEvent('+10 COINS!', 'emerald');
+            this.score += 50;
+            this.spawnBurst(pk.x, 1.35, pk.z, '#ffd700', 12, 5.0);
+          } else if (pk.kind === 'shield') {
             this.shieldBroken = false;
             this.shieldEnergy = Math.min(100, this.shieldEnergy + 35);
 

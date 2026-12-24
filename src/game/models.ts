@@ -849,3 +849,31 @@ export function buildSkateboardGiftBox(): THREE.Group {
 
   return g;
 }
+
+export function buildCoinPickup(): THREE.Group {
+  const g = new THREE.Group();
+
+  const gold = new THREE.MeshStandardMaterial({
+    color: '#ffd700',
+    emissive: '#ffb800',
+    emissiveIntensity: 1.1,
+    metalness: 0.85,
+    roughness: 0.2,
+  });
+
+  const coin = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.48, 0.48, 0.13, 32),
+    gold
+  );
+  coin.rotation.x = Math.PI / 2;
+  g.add(coin);
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.34, 0.035, 8, 32),
+    new THREE.MeshBasicMaterial({ color: '#fff2a6' })
+  );
+  ring.position.z = 0.075;
+  g.add(ring);
+
+  return g;
+}
