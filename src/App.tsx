@@ -7,7 +7,6 @@ import {
   Volume2,
   VolumeX,
   Pause,
-  Play,
   Crosshair,
   Ban,
   RotateCcw,
@@ -23,6 +22,11 @@ import {
   Footprints,
   Home,
   Wifi,
+  Coins,
+  KeyRound,
+  Crown,
+  Gamepad2,
+  Gift,
 } from 'lucide-react';
 import { ChaseGameEngine } from './game/engine';
 import { PeerNetwork, type NetStatus } from './game/network';
@@ -98,6 +102,7 @@ export function App() {
 
   const [snap, setSnap] = useState<HudSnapshot>(INITIAL_SNAP);
   const [showToast, setShowToast] = useState(false);
+  const [activePage, setActivePage] = useState<'home' | 'wallet' | 'vip' | 'play'>('home');
   const [isStarting, setIsStarting] = useState(false);
   // Ludo King-style Lobby view state
   const [showOnlineLobby, setShowOnlineLobby] = useState(false);
@@ -348,149 +353,230 @@ export function App() {
         </div>
       )}
 
-      {/* ==================== TITLE SCREEN OVERLAY (LUDO KING DUAL MODES) ==================== */}
+      {/* ==================== ROAD MATE MAIN NAVIGATION ==================== */}
       {snap.mode === 'title' && (
-        <div className="absolute inset-0 z-20 flex flex-col justify-between p-6 md:p-10 pointer-events-none">
-          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-slate-950/20 to-slate-950/80 -z-10" />
+        <div className="absolute inset-0 z-20 flex flex-col p-3 sm:p-5 pointer-events-none">
+          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-950/40 to-slate-950/95 -z-10" />
           <div className="roadmate-ambient" />
 
-          {/* Top brand header */}
-          <div className="flex items-start justify-between">
+          <header className="pointer-events-auto flex items-center justify-between gap-3">
             <div>
-              <div className="brand-kicker inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[11px] font-bold tracking-[0.22em] text-amber-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping" />
-                3D ROAD MATE
-              </div>
-              <h1 className="brand-title mt-3 text-6xl md:text-8xl italic text-white leading-none">
+              <div className="text-[10px] font-bold tracking-[0.25em] text-amber-300">3D ROAD MATE</div>
+              <h1 className="text-3xl sm:text-4xl font-black italic text-white">
                 ROAD <span className="brand-accent">MATE</span>
               </h1>
-              <p className="mt-2 max-w-lg text-sm md:text-base text-slate-100/90 text-shadow-crisp">
-                ONE ROAD. TWO RIVALS. ONE EPIC CHASE.
-              </p>
             </div>
-
             <button
               type="button"
               onClick={() => engineRef.current?.toggleMute()}
-              className="pointer-events-auto hud-glass rounded-full p-3 text-white hover:border-amber-300/50 transition cursor-pointer"
+              className="hud-glass rounded-full p-3 text-white"
               aria-label="Toggle Sound"
             >
               {snap.muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
             </button>
-          </div>
+          </header>
 
-          {/* Center Lobby Modal when Online Mode Selected */}
-          {showOnlineLobby ? (
-            <div className="flex items-center justify-center my-auto">
-              <OnlineLobby
-                status={netStatus}
-                roomCode={netRoomCode}
-                detail={netDetail}
-                onCreateRoom={handleCreateRoom}
-                onJoinRoom={handleJoinRoom}
-                onBack={() => {
-                  handleCancelLobby();
-                  setShowOnlineLobby(false);
-                }}
-                onCancel={handleCancelLobby}
-              />
-            </div>
-          ) : (
-            /* Ludo King–Style Dual Mode Selection Cards */
-            <div className="my-auto flex flex-col items-center gap-5 sm:gap-6 pointer-events-auto w-full max-w-4xl mx-auto">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-2xl">
-                {/* Mode 1: Play vs Computer (Offline) */}
-                <button
-                  type="button"
-                  onClick={() => handleStartSolo()}
-                  className="premium-card group cursor-pointer text-left rounded-3xl p-5 md:p-6 transition-all hover:scale-[1.03] active:scale-[0.98] border border-amber-400/50 bg-gradient-to-br from-slate-900 via-slate-950 to-black shadow-[0_14px_45px_rgba(245,158,11,0.18)] backdrop-blur-xl"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="w-14 h-14 rounded-2xl bg-slate-950/25 border border-white/30 flex items-center justify-center">
-                      <Cpu className="w-8 h-8 text-white" />
+          <main className="pointer-events-auto my-3 flex-1 min-h-0 overflow-y-auto">
+            <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center gap-4 py-3">
+
+              {activePage === 'home' && (
+                <>
+                  <div className="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-slate-900/95 to-black/90 p-5 sm:p-7">
+                    <div className="text-xs font-bold tracking-[0.2em] text-amber-300">WELCOME TO</div>
+                    <h2 className="mt-2 text-4xl sm:text-5xl font-black italic text-white">THE CHASE.</h2>
+                    <p className="mt-2 text-sm text-slate-300">One road. Two rivals. One epic chase.</p>
+                    <button
+                      type="button"
+                      onClick={() => setActivePage('play')}
+                      className="mt-5 rounded-xl bg-amber-400 px-5 py-3 text-sm font-black tracking-wider text-slate-950"
+                    >
+                      ENTER THE GAME <ChevronRight className="ml-1 inline h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="hud-glass rounded-2xl p-4">
+                      <Trophy className="h-6 w-6 text-amber-300" />
+                      <div className="mt-2 text-xs text-slate-400">BEST LEVEL</div>
+                      <div className="text-2xl font-black text-white">{snap.bestLevel}</div>
                     </div>
-                    <span className="rounded-full bg-slate-950/35 px-3 py-1 text-[10px] font-bold tracking-[0.16em] text-amber-100 uppercase">
-                      Offline
-                    </span>
-                  </div>
-                  <div className="mt-4 text-2xl font-bold italic tracking-tight text-white leading-tight">
-                    Play vs Computer
-                  </div>
-                  <div className="mt-1 text-xs font-semibold text-slate-300">
-                    Solo chase against AI Thief with gun
-                  </div>
-                  <div className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-amber-400/10 border border-amber-400/40 px-4 py-2 text-xs font-bold tracking-[0.12em] text-amber-300 group-hover:bg-slate-900">
-                    <Play className="w-3.5 h-3.5 fill-amber-300" />
-                    START SOLO
-                    <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                  </div>
-                </button>
-
-                {/* Mode 2: Play with Friend (Online) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNetStatus('idle');
-                    setNetDetail('');
-                    setShowOnlineLobby(true);
-                  }}
-                  className="premium-card group cursor-pointer text-left rounded-3xl p-5 md:p-6 transition-all hover:scale-[1.03] active:scale-[0.98] border border-cyan-400/50 bg-gradient-to-br from-slate-900 via-slate-950 to-black shadow-[0_14px_45px_rgba(34,211,238,0.18)] backdrop-blur-xl"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="w-14 h-14 rounded-2xl bg-slate-950/25 border border-white/30 flex items-center justify-center">
-                      <Users className="w-8 h-8 text-white" />
+                    <div className="hud-glass rounded-2xl p-4">
+                      <Coins className="h-6 w-6 text-amber-300" />
+                      <div className="mt-2 text-xs text-slate-400">YOUR COINS</div>
+                      <div className="text-2xl font-black text-white">{snap.coins}</div>
                     </div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/40 px-3 py-1 text-[10px] font-bold tracking-[0.16em] text-cyan-100 uppercase">
-                      <Wifi className="w-3 h-3" />
-                      Online 1v1
-                    </span>
                   </div>
-                  <div className="mt-4 text-2xl font-bold italic tracking-tight text-white leading-tight">
-                    Play with Friend
-                  </div>
-                  <div className="mt-1 text-xs font-semibold text-slate-300">
-                    4-digit Room Code · P1 Shield vs P2 Gun
-                  </div>
-                  <div className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-cyan-400/10 border border-cyan-400/40 px-4 py-2 text-xs font-bold tracking-[0.12em] text-cyan-300 group-hover:bg-cyan-400/20">
-                    CREATE / JOIN
-                    <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                  </div>
-                </button>
-              </div>
 
-              {snap.bestTime !== null && (
-                <div className="text-xs font-mono-num text-amber-200/90 text-shadow-crisp flex items-center gap-1.5">
-                  <Trophy className="w-3.5 h-3.5 text-amber-400" />
-                  SOLO BEST CATCH: {formatTime(snap.bestTime)} · LVL {snap.bestLevel}
-                </div>
+                  <div className="hud-glass rounded-2xl p-4">
+                    <div className="flex items-center gap-2 text-amber-200 font-bold">
+                      <Gift className="h-5 w-5" /> GAME HIGHLIGHTS
+                    </div>
+                    <p className="mt-2 text-sm text-slate-300">
+                      Earn coins, upgrade your skateboard, and challenge a friend online.
+                    </p>
+                    {snap.bestTime !== null && (
+                      <p className="mt-2 text-xs text-amber-200">
+                        SOLO BEST CATCH: {formatTime(snap.bestTime)} · LVL {snap.bestLevel}
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {activePage === 'wallet' && (
+                <>
+                  <div>
+                    <div className="text-xs font-bold tracking-[0.2em] text-amber-300">YOUR INVENTORY</div>
+                    <h2 className="mt-1 text-3xl font-black text-white">WALLET</h2>
+                  </div>
+                  <div className="rounded-3xl border border-amber-400/40 bg-gradient-to-br from-amber-500/15 to-slate-950/95 p-6">
+                    <Coins className="h-9 w-9 text-amber-300" />
+                    <div className="mt-4 text-sm text-slate-300">AVAILABLE COINS</div>
+                    <div className="text-5xl font-black text-white">{snap.coins}</div>
+                    <p className="mt-3 text-xs text-slate-400">Coins are saved on this device.</p>
+                  </div>
+                  <div className="hud-glass rounded-2xl p-5">
+                    <div className="flex items-center gap-3">
+                      <KeyRound className="h-7 w-7 text-cyan-300" />
+                      <div>
+                        <div className="font-bold text-white">KEYS</div>
+                        <div className="text-xs text-slate-400">Key wallet coming soon</div>
+                      </div>
+                    </div>
+                  </div>
+                  <p className="text-center text-xs text-slate-400">Play matches and collect rewards to build your wallet.</p>
+                </>
+              )}
+
+              {activePage === 'vip' && (
+                <>
+                  <div>
+                    <div className="text-xs font-bold tracking-[0.2em] text-amber-300">EXCLUSIVE MEMBERSHIP</div>
+                    <h2 className="mt-1 text-3xl font-black text-white">VIP MEMBERSHIP</h2>
+                    <p className="mt-2 text-sm text-slate-300">Unlock more ways to experience Road Mate.</p>
+                  </div>
+                  <div className="rounded-3xl border border-amber-400/40 bg-gradient-to-br from-amber-500/15 to-slate-950/95 p-5">
+                    <Crown className="h-9 w-9 text-amber-300" />
+                    <h3 className="mt-3 text-2xl font-black text-white">VIP BENEFITS</h3>
+                    <ul className="mt-3 space-y-2 text-sm text-slate-200">
+                      <li>✦ Exclusive character skins</li>
+                      <li>✦ Special profile badge</li>
+                      <li>✦ Daily rewards and missions</li>
+                      <li>✦ Exclusive road themes</li>
+                      <li>✦ Ad-free experience</li>
+                    </ul>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="hud-glass rounded-2xl p-4">
+                      <div className="font-bold text-white">MONTHLY</div>
+                      <div className="mt-2 text-xs text-amber-200">Coming Soon</div>
+                    </div>
+                    <div className="hud-glass rounded-2xl p-4">
+                      <div className="font-bold text-white">YEARLY</div>
+                      <div className="mt-2 text-xs text-amber-200">Coming Soon</div>
+                    </div>
+                  </div>
+                  <p className="text-center text-xs text-slate-400">Membership payments are not active yet.</p>
+                </>
+              )}
+
+              {activePage === 'play' && (
+                <>
+                  {showOnlineLobby ? (
+                    <div className="flex justify-center">
+                      <OnlineLobby
+                        status={netStatus}
+                        roomCode={netRoomCode}
+                        detail={netDetail}
+                        onCreateRoom={handleCreateRoom}
+                        onJoinRoom={handleJoinRoom}
+                        onBack={() => {
+                          handleCancelLobby();
+                          setShowOnlineLobby(false);
+                        }}
+                        onCancel={handleCancelLobby}
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <div>
+                        <div className="text-xs font-bold tracking-[0.2em] text-amber-300">CHOOSE YOUR MODE</div>
+                        <h2 className="mt-1 text-3xl font-black text-white">LET'S PLAY</h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleStartSolo()}
+                        className="premium-card rounded-3xl border border-amber-400/50 bg-gradient-to-br from-slate-900 to-black p-5 text-left"
+                      >
+                        <div className="flex items-center justify-between">
+                          <Cpu className="h-9 w-9 text-amber-300" />
+                          <span className="text-xs font-bold text-amber-200">OFFLINE</span>
+                        </div>
+                        <div className="mt-4 text-2xl font-black text-white">Play vs Computer</div>
+                        <p className="mt-1 text-xs text-slate-300">Solo chase against AI Thief</p>
+                        <div className="mt-4 font-bold text-amber-300">START SOLO →</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNetStatus('idle');
+                          setNetDetail('');
+                          setShowOnlineLobby(true);
+                        }}
+                        className="premium-card rounded-3xl border border-cyan-400/50 bg-gradient-to-br from-slate-900 to-black p-5 text-left"
+                      >
+                        <div className="flex items-center justify-between">
+                          <Users className="h-9 w-9 text-cyan-300" />
+                          <span className="text-xs font-bold text-cyan-200">ONLINE 1v1</span>
+                        </div>
+                        <div className="mt-4 text-2xl font-black text-white">Play with Friend</div>
+                        <p className="mt-1 text-xs text-slate-300">Create or join a room with a friend</p>
+                        <div className="mt-4 font-bold text-cyan-300">CREATE / JOIN →</div>
+                      </button>
+                      {snap.bestTime !== null && (
+                        <div className="text-center text-xs text-amber-200">
+                          <Trophy className="mr-1 inline h-4 w-4" />
+                          SOLO BEST: {formatTime(snap.bestTime)} · LVL {snap.bestLevel}
+                        </div>
+                      )}
+                      <div className="hud-glass rounded-xl p-3 text-center text-[11px] text-slate-300">
+                        A / D: STEER · W: JUMP · SPACE: SHIELD / FIRE · SHIFT: BOOST / AIM
+                      </div>
+                    </>
+                  )}
+                </>
               )}
             </div>
-          )}
+          </main>
 
-          {/* Bottom compact control strip */}
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <div className="hud-glass rounded-xl px-3 py-1.5 flex items-center gap-2">
-              <div className="flex gap-1">
-                <kbd className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-bold">A</kbd>
-                <kbd className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-bold">D</kbd>
-              </div>
-              <span className="text-[11px] text-slate-200 font-semibold">STEER</span>
-            </div>
-            <div className="hud-glass rounded-xl px-3 py-1.5 flex items-center gap-2">
-              <kbd className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-bold">W</kbd>
-              <span className="text-[11px] text-slate-200 font-semibold">JUMP</span>
-            </div>
-            <div className="hud-glass rounded-xl px-3 py-1.5 flex items-center gap-2 border-cyan-400/40">
-              <Shield className="w-3.5 h-3.5 text-cyan-300" />
-              <kbd className="rounded bg-cyan-500/25 px-1.5 py-0.5 text-[10px] font-bold text-cyan-100">SPACE</kbd>
-              <span className="text-[11px] text-cyan-100 font-semibold">P1 SHIELD / P2 FIRE</span>
-            </div>
-            <div className="hud-glass rounded-xl px-3 py-1.5 flex items-center gap-2 border-amber-400/40">
-              <Zap className="w-3.5 h-3.5 text-amber-300" />
-              <kbd className="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold text-amber-100">SHIFT</kbd>
-              <span className="text-[11px] text-amber-100 font-semibold">P1 BOOST (30s) / P2 AIM</span>
-            </div>
-          </div>
+          <nav className="pointer-events-auto mx-auto grid w-full max-w-3xl grid-cols-4 gap-2 rounded-2xl border border-white/10 bg-slate-950/95 p-2 shadow-2xl">
+            {([
+              { id: 'home', label: 'HOME', Icon: Home },
+              { id: 'wallet', label: 'WALLET', Icon: Coins },
+              { id: 'vip', label: 'VIP', Icon: Crown },
+              { id: 'play', label: 'PLAY', Icon: Gamepad2 },
+            ] as const).map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  if (showOnlineLobby) {
+                    handleCancelLobby();
+                    setShowOnlineLobby(false);
+                  }
+                  setActivePage(id);
+                }}
+                className={`flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-black tracking-wider transition ${
+                  activePage === id
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'text-slate-400 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                {label}
+              </button>
+            ))}
+          </nav>
         </div>
       )}
 
